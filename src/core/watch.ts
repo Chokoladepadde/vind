@@ -31,7 +31,7 @@ export function due(s: Sync | null, now: number): boolean {
 export const RECORDS: Record<string, number> = { '5 km': 5, '10 km': 10, 'Half marathon': 21.0975, Marathon: 42.195, '1 mile': 1.609344, '1 km': 1 };
 /** Fastest times from the watch. The time from the profile counts too, when it is faster. */
 export function records(bests: Best[], p: Profile): (Best & { km: number; own: boolean })[] {
-  return Object.entries(RECORDS).flatMap(([name, km]) => {
+  return Object.entries(RECORDS).flatMap(([name, km]): (Best & { km: number; own: boolean })[] => {
     const b = bests.find((x) => x.name === name), mine = p.raceSeconds !== null && p.raceDistance === name && (!b || p.raceSeconds < Math.round(b.seconds));
     return mine ? [{ name, km, seconds: p.raceSeconds!, day: p.raceDate, own: true }] : b ? [{ ...b, km, own: false }] : [];
   });
