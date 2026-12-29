@@ -281,8 +281,8 @@ export function buildPlan({ setup, weeks: saved, runs, reports, today }: Input):
 }
 /** Easy runs that felt moderate or harder in the week from this Monday. */
 export function highEffort(runs: Run[], monday: string): boolean {
-  const week = runs.filter((r) => r.day >= monday && r.day <= addDays(monday, 6));
-  return week.length >= 3 && week.filter((r) => r.effort >= 6).length > week.length / 2;
+  const week = runs.filter((r) => r.effort !== null && r.day >= monday && r.day <= addDays(monday, 6));
+  return week.length >= 3 && week.filter((r) => r.effort! >= 6).length > week.length / 2;
 }
 /** The saved form of a week, ready for the store. */
 export const toSave = ({ monday, phase, light, sessions, runs0, eased, closed, approved }: WeekPlan): WeekPlan => ({ monday, phase, light, sessions, runs0, eased, closed, approved });

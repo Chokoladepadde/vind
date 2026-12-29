@@ -5,6 +5,7 @@ import { AREAS } from '../core/profile';
 import type { Health, Report, Run, Where } from '../core/runner';
 import { type Session, r1, split } from '../core/sessions';
 import { DAYS, addDays, formatTime, longDate, parseNumber, parseTime, shortDate } from '../core/time';
+import type { Activity } from '../core/watch';
 import { effortText } from './bits';
 import { Mill } from './mill';
 import { Chevron, Field, KV, One, Scale, Sheet } from './parts';
@@ -19,15 +20,16 @@ const KEY = 'vind.log';
 const drafts = (): Record<string, Form> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
 const keep = (day: string, f: Form | null) => { try { const d = drafts(); if (f) d[day] = f; else delete d[day]; localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* not kept */ } };
 export const hasDraft = (day: string) => !!drafts()[day];
-export function LogSheet({ day, session, run, watch, onClose, onSave, onDelete }: { day: string; session: Session; run?: Run; watch: readonly Where[]; onClose: () => void; onSave: (r: Run) => void; onDelete: (r: Run) => void }) {
-  const [f, put] = useState<Form>(() => run ? { km: String(run.km), time: run.seconds ? formatTime(run.seconds) : '', effort: run.effort, pain: run.pain, area: run.area, note: run.note } : drafts()[day] ?? { km: session.km ? String(session.km) : '', time: '', effort: null, pain: null, area: null, note: '' });
+export function LogSheet({ day, session, run, activity, watch, onClose, onSave, onDelete }: { day: string; session: Session; run?: Run; /** The run came from the watch, so only how it felt is asked for */ activity?: Activity; watch: readonly Where[]; onClose: () => void; onSave: (r: Run) => void; onDelete: (r: Run) => void }) {
+  const [f, put] = useState<Form>(() => run ? { km: String(run.km), time: run.seconds ? formatTime(run.seconds) : '', effort: run.effort ?? activity?.rpe ?? null, pain: run.pain, area: run.area, note: run.note } : drafts()[day] ?? { km: session.km ? String(session.km) : '', time: '', effort: null, pain: null, area: null, note: '' });
   const [err, setErr] = useState<Partial<Record<keyof Form, string>>>({}), [sure, setSure] = useState(false);
   const set = (x: Partial<Form>) => { setErr({}); const n = { ...f, ...x }; put(n); if (!run) keep(day, n); };
   const bad = (k: keyof Form) => <p class="err" role="alert">{err[k] ?? ''}</p>;
   function save(e: Event) {
     e.preventDefault();
-    const km = parseNumber(f.km), seconds = f.time.trim() ? parseTime(f.time) : null, x: typeof err = {};
-    if (!km || r1(km) <= 0 || km >= 200) x.km = 'Write the distance in km, like 8 or 8.5.';
+    const km = activity ? run!.km : parseNumber(f.km), seconds = activity ? activity.seconds : f.time.trim() ? parseTime(f.time) : null, x: typeof err = {};
+    if (activity) { /* measured by the watch */ }
+    else if (!km || r1(km) <= 0 || km >= 200) x.km = 'Write the distance in km, like 8 or 8.5.';
     else if (f.time.trim() && (!seconds || seconds / km < 120 || seconds / km > 1800)) x.km = 'Check the time. Write it like 45:00 or 1:04:30.';
     if (!f.effort) x.effort = 'Choose how hard it felt.';
     if (f.pain === null) x.pain = 'Choose a number, or No pain.';
@@ -37,14 +39,15 @@ export function LogSheet({ day, session, run, watch, onClose, onSave, onDelete }
     onSave({ ...(run ? { id: run.id, at: run.at } : stamp()), day, km: r1(km!), seconds, effort: f.effort!, pain: f.pain!, area: f.pain ? f.area : null, note: f.note.trim().slice(0, 1000) });
   }
   return <Sheet title="How was it?" sub={`${session.km ? session.name : 'Extra run'}, ${longDate(day, false)}`} onClose={onClose}><form noValidate onSubmit={save}>
-    <div class="two"><Field label="Distance, km" inputMode="decimal" value={f.km} onValue={(km) => set({ km })} /><Field label="Time (optional)" placeholder="1:04:30" value={f.time} onValue={(time) => set({ time })} /></div>{bad('km')}
+    {activity ? <p class="note"><b>{run!.km} km in {formatTime(activity.seconds)}</b><br /><span class="muted">From your watch{activity.rpe && run!.effort === null ? ', with the effort you gave there' : ''}.</span></p>
+      : <><div class="two"><Field label="Distance, km" inputMode="decimal" value={f.km} onValue={(km) => set({ km })} /><Field label="Time (optional)" placeholder="1:04:30" value={f.time} onValue={(time) => set({ time })} /></div>{bad('km')}</>}
     <p class="field">Effort{f.effort ? `: ${effortText[f.effort]}` : ''}</p><Scale label="Effort" value={f.effort} onValue={(effort) => set({ effort })} />
     <div class="row small muted" style={{ marginTop: '6px' }}><span>1 is very easy</span><span>10 is all out</span></div>{bad('effort')}
     <p class="field">Pain</p><Scale label="Pain" zero="No pain" value={f.pain} onValue={(pain) => set({ pain })} />{bad('pain')}
     {!!f.pain && <One label="Where?" options={places(watch)} value={f.area} onValue={(area) => set({ area })} />}{bad('area')}
     <Field label="Note (optional)" maxLength={1000} value={f.note} onValue={(note) => set({ note })} />
     <div class="btns"><button class="btn">Save run</button></div>
-    {run && <p style={{ textAlign: 'center', marginTop: '8px' }}><button type="button" class="link" onClick={() => (sure ? onDelete(run) : setSure(true))}>{sure ? 'Tap again to delete this run' : 'Delete this run'}</button></p>}
+    {run && !activity && <p style={{ textAlign: 'center', marginTop: '8px' }}><button type="button" class="link" onClick={() => (sure ? onDelete(run) : setSure(true))}>{sure ? 'Tap again to delete this run' : 'Delete this run'}</button></p>}
   </form></Sheet>;
 }
 

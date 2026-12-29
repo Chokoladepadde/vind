@@ -1,8 +1,11 @@
 /* Colours, shapes and type: see design-guide.md in the project folder. */
 :root{--bg:#F5F1EB;--card:#FDFBF7;--ink:#262B28;--ink2:#647077;--oat:#EBE5DC;--sand:#D6CFC4;--fjord:#264356;--air:#5B849B;--mist:#9AB5C4;--clay:#C87D65;--gold:#D4A359;--easytag:#4F768C;--danger:#9A4A32;--warn:#F5E3DB;--ctl:#868F92}
 *{box-sizing:border-box;margin:0}
-html{background:var(--oat);-webkit-text-size-adjust:100%}
-body{font:400 .875rem/1.45 "Inter Variable","Segoe UI",sans-serif;color:var(--ink);max-width:440px;margin:auto;background:var(--bg);min-height:100dvh}
+html{-webkit-text-size-adjust:100%}html,body{background:var(--oat)}
+/* On a phone the page behind the app is blue, so the status bar and the pull at the top match the header */
+@media(max-width:480px){html,body{background:var(--fjord)}}
+body{font:400 .875rem/1.45 "Inter Variable","Segoe UI",sans-serif;color:var(--ink)}
+#app{max-width:440px;margin:auto;background:var(--bg);min-height:100dvh}@media(display-mode:standalone){#app{min-height:100vh}}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;padding:0;background:none;text-align:left}
 :focus-visible{outline:3px solid var(--fjord);outline-offset:2px}[tabindex="-1"]:focus{outline:none}
@@ -31,8 +34,8 @@ h1,.big{font-size:1.25rem;font-weight:700;line-height:1.2;letter-spacing:-.02em}
 .track{height:8px;border-radius:999px;background:var(--oat);overflow:hidden}.track i{display:block;height:100%;border-radius:999px;background:var(--air)}
 .hero .track{background:#ffffff2e;height:6px;margin:9px 0}.hero .track i{background:var(--mist)}
 /* bottom bar */
-nav{position:fixed;bottom:0;left:0;right:0;margin:auto;max-width:440px;background:var(--card);border-top:1px solid var(--oat);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav button{flex:1;text-align:center;min-height:67px;font-size:.8125rem;font-weight:600;color:var(--ink2)}
+nav{position:fixed;bottom:0;left:0;right:0;margin:auto;max-width:440px;background:var(--card);border-top:1px solid var(--oat);display:flex;padding-bottom:max(0px,calc(env(safe-area-inset-bottom) - 14px));box-shadow:0 80px 0 var(--card);z-index:5} /* the shadow fills the screen below, if the phone reports it too short */
+nav button{flex:1;text-align:center;min-height:62px;font-size:.8125rem;font-weight:600;color:var(--ink2)}
 nav svg,.ava svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}nav svg{width:24px;height:24px;margin:0 auto 3px}
 nav [aria-current]{color:var(--fjord)}nav [aria-current] .fill{fill:currentColor}nav [aria-current] .cut{stroke:var(--card)}
 /* forms */
@@ -77,6 +80,22 @@ summary{display:flex;justify-content:space-between;align-items:center;gap:12px;p
 .tl{margin-top:10px}.tl>div{position:relative;padding:0 0 16px 24px}.tl>div:last-child{padding-bottom:0}.tl>div::before{content:"";position:absolute;left:2px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--c)}.tl>div:not(:last-child)::after{content:"";position:absolute;left:6px;top:19px;bottom:-1px;width:2px;background:var(--oat)}
 .scale{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}.scale .chip{padding:0;min-height:48px;font-size:1rem}.scale .wide{grid-column:1/-1}
 .two{display:flex;gap:12px}.two>*{flex:1;min-width:0}
+/* You: the runner's card, goal, records and year */
+.ava{overflow:hidden;font-weight:650}.ava img,.fb img{width:100%;height:100%;object-fit:cover;display:block}
+.me{display:flex;flex-wrap:wrap;align-items:center;gap:16px 26px;margin-top:16px}.me>div:last-child{flex:1 1 9rem;min-width:0}.me .face{position:relative;flex:none;width:88px;height:88px;border-radius:50%;background:var(--card);color:var(--fjord);font-size:36px;font-weight:700;box-shadow:0 0 0 4px #ffffff24}
+.me .fb{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;overflow:hidden}.me .fb svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.me .wm{position:absolute;right:-14px;bottom:-10px;width:46px;height:46px;border-radius:50%;background:var(--card);display:grid;place-items:center;box-shadow:0 0 0 3px var(--fjord)}
+.me .nm{font-size:1.625rem;font-weight:700;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere;min-height:44px;display:flex;align-items:center}.me .add{min-height:44px;font-weight:600;text-decoration:underline;text-underline-offset:3px;margin-bottom:-12px}
+.crop{display:block;width:min(260px,100%);aspect-ratio:1;border-radius:50%;margin:18px auto 14px;touch-action:none;cursor:grab;background:var(--oat);object-fit:cover}.field input[type=range]{appearance:auto;-webkit-appearance:auto;padding:0;border:0;background:none;accent-color:var(--fjord)}
+.ticket{display:flex;flex-wrap:wrap;overflow:hidden;width:100%;margin:4px 0 12px;border-radius:16px;background:var(--card);box-shadow:0 1px 3px #262b281a}.ticket>span{padding:16px}.ticket .l{flex:1 1 9rem;min-width:0;overflow-wrap:anywhere}.ticket .l>*{display:block}
+.ticket .stub{flex:none;min-width:92px;border-left:2px dashed var(--sand);display:grid;place-content:center;text-align:center;position:relative}.ticket .stub::before,.ticket .stub::after{content:"";position:absolute;left:-10px;width:18px;height:9px;background:var(--bg)}.ticket .stub::before{top:0;border-radius:0 0 9px 9px}.ticket .stub::after{bottom:0;border-radius:9px 9px 0 0}
+.sec{margin:20px 0 6px}.bibs{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 16px;margin:0 -16px 12px;padding:4px 16px 6px;scrollbar-width:none}.bibs::-webkit-scrollbar{display:none}
+.bib{flex:0 0 auto;min-width:148px;scroll-snap-align:start;background:var(--card);border-radius:12px;box-shadow:0 1px 3px #262b2826;overflow:hidden;text-align:center;position:relative;padding-bottom:22px}.bib .top{display:block;background:var(--fjord);color:var(--card);font-weight:600;padding:9px 26px;white-space:nowrap}.bib .num{display:block;font-size:1.75rem;margin:16px 14px 6px}.bib .small{display:block}
+.bib::before,.bib::after,.bib .pin::before,.bib .pin::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 1px #262b2840}.bib::before{left:9px;top:14px}.bib::after{right:9px;top:14px}.bib .pin::before{left:9px;bottom:9px}.bib .pin::after{right:9px;bottom:9px}
+.yr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin-top:16px;text-align:center}.yr span{display:flex;flex-direction:column;justify-content:flex-end;min-height:84px}.yr i{border-radius:4px 4px 2px 2px;background:var(--mist)}.yr .hi i{background:var(--fjord)}.yr small{font-size:.6875rem;color:var(--ink2);margin-top:4px;display:block}.yr b{font-size:.6875rem;font-weight:600;margin:0 -8px 3px}
+.dots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0 10px;justify-items:center}.dots i{font-style:normal;min-width:0;font-size:min(.875rem,4.4vw);font-weight:600;width:min(38px,100%);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:var(--easytag);color:#fff}.dots .lr{background:var(--fjord)}.dots .no{background:none;color:var(--ink2);box-shadow:inset 0 0 0 1.5px var(--sand)}
+.fi{flex:none;width:34px;height:34px;border-radius:50%;background:var(--bg);display:grid;place-items:center}.fi svg{width:19px;height:19px;fill:none;stroke:var(--fjord);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.fi+span{flex:1;min-width:0}
+button.card{width:100%}
 /* sheet and messages */
 dialog{border:0;color:inherit}
 .sheet{margin:auto auto 0;background:var(--card);width:100%;max-width:440px;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:16px 16px 0 0;padding:20px 18px calc(28px + env(safe-area-inset-bottom));animation:up .22s ease-out}

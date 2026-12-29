@@ -117,13 +117,14 @@ function reasons(plan: Plan, w: Week, i: Input): [string, string][] {
 
 // ---------- words for single runs and for the whole plan ----------
 export function comment(s: Session, runs: Run[]): string {
-  const km = r1(runs.reduce((a, r) => a + r.km, 0)), last = runs[runs.length - 1]!, e = Math.max(...runs.map((r) => r.effort)), p = Math.max(...runs.map((r) => r.pain)), a = low(runs.find((r) => r.pain === p)?.area);
+  const km = r1(runs.reduce((a, r) => a + r.km, 0)), felt = runs.filter((r) => r.effort !== null), e = Math.max(0, ...felt.map((r) => r.effort!)), p = Math.max(0, ...felt.map((r) => r.pain ?? 0)), a = low(runs.find((r) => r.pain === p)?.area);
   if (p >= 4) return `Your ${a} matters more than the kilometres today. Hold back until it settles.`;
   const w = p ? ` I am watching your ${a}.` : '';
   if (s.type === 'race') return `You did it. ${km} km in the legs. Take a few easy days now.${w}`;
   if (!s.km) return `An extra run. It counts towards your week, and nothing else changes.${w}`;
+  if (!felt.length) return 'Your run is in from the watch. Tell me how it felt, and I can compare it with the plan.';
   if (km < s.km * 0.8) return `${km} of ${s.km} km. That still counts as a run, and nothing is added to the other days.${w}`;
-  if (s.type === 'easy') return (e <= 4 ? 'Easy, as planned.' : `This run should feel like 2 to 4. You gave it ${last.effort > e ? last.effort : e}, so slow down next time.`) + w;
+  if (s.type === 'easy') return (e <= 4 ? 'Easy, as planned.' : `This run should feel like 2 to 4. You gave it ${e}, so slow down next time.`) + w;
   return (e >= 9 ? 'That took more than planned. I look at the load on Sunday.' : 'Done as planned.') + w;
 }
 /** Told before the plan is accepted: how far the longest run gets, when that is short of the race. */

@@ -3,12 +3,15 @@ import type { WeekPlan } from '../core/plan';
 import type { Setup } from '../core/profile';
 import type { Report, Run } from '../core/runner';
 import { addDays, today } from '../core/time';
+import type { Activity, Best, Sync } from '../core/watch';
 import { type GoalRow, type ProfileRow, fromRows, toRows } from './rows';
 
 export interface Data { runs: Run[]; reports: Report[]; weeks: WeekPlan[] }
 /** One change to the plan. It is kept on the phone until the server has it. */
 export type Op = { t: 'run'; row: Run } | { t: 'gone'; id: string } | { t: 'report'; row: Report } | { t: 'week'; row: WeekPlan };
-export type Loaded = { setup: Setup | null; data: Data; offline: boolean };
+/** Name and picture, and what came from the watch. The plan works without any of it. */
+export interface Extra { name: string; picture: string; acts: Activity[]; bests: Best[]; sync: Sync | null }
+export type Loaded ={ setup: Setup | null; data: Data; offline: boolean };
 export interface Store {
   signedIn(): Promise<boolean>;
   onSignedOut(run: () => void): void;
@@ -21,15 +24,23 @@ export interface Store {
   /** Sends what waits. Returns how many changes are still waiting. */
   send(): Promise<number>;
   waiting(): number;
+  /** The last copy on the phone */
+  extra(): Extra;
+  /** Fetches it again. Never fails: what cannot be read stays as it was. */
+  extras(): Promise<Extra>;
+  person(x: Partial<Pick<Extra, 'name' | 'picture'>>): Promise<Extra>;
+  /** Reads new runs from Garmin. The first time it reads the whole history, and tells how far it is. */
+  garmin(progress: (read: number) => void): Promise<Extra>;
 }
 export class UserError extends Error {}
-const COPY = 'vind.setup', DATA = 'vind.data', OUT = 'vind.out', USER = 'vind.user', DRAFTS = ['vind.draft', 'vind.log'];
+const COPY = 'vind.setup', DATA = 'vind.data', OUT = 'vind.out', USER = 'vind.user', EXTRA = 'vind.extra', DRAFTS = ['vind.draft', 'vind.log'];
 const read = <T>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { return null; } };
 const write = (k: string, v: unknown) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage is full or blocked */ } };
 const empty = (): Data => ({ runs: [], reports: [], weeks: [] });
 const copy = { get: () => read<Setup>(COPY), set: (s: Setup | null) => write(COPY, s) };
 const data = { get: () => ({ ...empty(), ...read<Data>(DATA) }), set: (d: Data) => write(DATA, d) };
-export const clearDevice = () => { for (const k of [COPY, DATA, OUT, USER, ...DRAFTS]) localStorage.removeItem(k); };
+const extra = { get: (): Extra => ({ name: '', picture: '', acts: [], bests: [], sync: null, ...read<Extra>(EXTRA) }), set: (x: Partial<Extra>): Extra => { const n = { ...extra.get(), ...x }; write(EXTRA, n); return n; } };
+export const clearDevice = () => { for (const k of [COPY, DATA, OUT, USER, EXTRA, ...DRAFTS]) localStorage.removeItem(k); };
 
 const without = <T extends { id: string }>(a: T[], id: string) => a.filter((x) => x.id !== id);
 export function apply(d: Data, ops: Op[]): Data {
@@ -112,6 +123,44 @@ function online(db: SupabaseClient): Store {
       return busy;
     },
     waiting: () => queue.get().length,
+    extra: extra.get,
+    async extras() {
+      const who = read<string>(USER), old = extra.get();
+      try {
+        const [p, a, b, s] = await Promise.all([
+          db.from('person').select('name,picture').maybeSingle<Pick<Extra, 'name' | 'picture'>>(),
+          db.from('activity').select('id,at,day,km,seconds,hr,rpe').gte('day', addDays(today(), -400)).order('day', { ascending: false }).limit(1000).returns<Activity[]>(),
+          db.rpc('bests'),
+          db.from('garmin_sync').select('at,state,whole').maybeSingle<Pick<Sync, 'at' | 'state' | 'whole'>>(),
+        ]);
+        if (read<string>(USER) !== who) return extra.get(); // signed out, or someone else signed in, while this was on its way
+        return extra.set({
+          ...(p.error ? {} : { name: p.data?.name ?? '', picture: p.data?.picture ?? '' }),
+          ...(a.error ? {} : { acts: a.data.map((x) => ({ ...x, km: Number(x.km) })) }),
+          ...(b.error ? {} : { bests: (b.data as Best[]).map((x) => ({ ...x, seconds: Number(x.seconds) })) }),
+          ...(s.error || !s.data ? {} : { sync: { ...s.data, tried: old.sync?.tried ?? s.data.at ?? '2000-01-01T00:00:00Z' } }),
+        });
+      } catch { return extra.get(); }
+    },
+    async person(x) {
+      const { error } = await db.from('person').upsert({ ...x, updated_at: new Date().toISOString() }); // only what changed, so an old copy never overwrites the rest
+      if (error) throw new UserError(navigator.onLine ? 'That was not saved. Try again.' : 'You are offline. Try again when you are online.');
+      return extra.set(x);
+    },
+    async garmin(progress) {
+      const who = read<string>(USER);
+      let state: Sync['state'] = 'failed', whole = false;
+      for (let n = 0; n < 40; n++) {
+        const { data: d, error } = await db.functions.invoke<{ state: Sync['state']; whole?: boolean; read?: number }>('garmin-sync', { body: {} });
+        if (error || !d) { state = (error?.context as Response | undefined)?.status === 404 ? 'missing' : 'failed'; break; }
+        state = d.state; whole = !!d.whole;
+        if (state !== 'ok' || whole) break;
+        progress(d.read ?? 0);
+      }
+      const x = await this.extras();
+      if (read<string>(USER) !== who) return x;
+      return extra.set({ sync: { at: x.sync?.at ?? null, whole: x.sync?.whole ?? false, state, tried: new Date().toISOString() } });
+    },
   };
 }
 /** Development only: keeps everything in this browser, so the app can be tried without a server. */
@@ -127,6 +176,10 @@ function local(): Store {
     put(ops) { const d = apply(data.get(), ops); data.set(d); return d; },
     send: async () => 0,
     waiting: () => 0,
+    extra: extra.get,
+    extras: async () => extra.get(),
+    async person(x) { if (!navigator.onLine) throw new UserError('You are offline. Try again when you are online.'); return extra.set(x); },
+    garmin: async () => { const s = extra.get().sync; return extra.set({ sync: { at: null, state: 'missing', whole: false, ...s, tried: new Date().toISOString() } }); },
   };
 }
 export function openStore(): Store | null {

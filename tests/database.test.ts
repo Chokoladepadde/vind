@@ -28,7 +28,7 @@ beforeAll(async () => {
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant execute on functions to anon, authenticated;
     insert into auth.users values ('${A}'), ('${B}'), ('${C}');`);
-  for (const f of ['0001_foundation', '0002_plan']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
+  for (const f of ['0001_foundation', '0002_plan', '0003_garmin']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
 }, 60_000);
 
 describe('database', () => {
@@ -81,5 +81,16 @@ describe('database', () => {
     }
     expect(await as('authenticated', B, `delete from public.run returning id`)).toEqual([]);
     await expect(as('authenticated', B, `insert into public.run (user_id, id, at, day, km, effort, pain) values ('${A}', '${id}', now(), '2027-01-12', 8, 3, 0)`)).rejects.toThrow(/row-level security/);
+  });
+  it('keeps the picture and the watch runs private, and finds only your own records', async () => {
+    const add = (who: string, id: number, day: string, km: number, seconds: number, best: number | null) => as('authenticated', who, `insert into public.activity (id, at, day, kind, km, seconds, best_1k) values ($1, now(), $2, 'running', $3, $4, $5)`, [id, day, km, seconds, best]);
+    await add(A, 1, '2026-05-01', 21.2, 6000, 240.5); await add(A, 2, '2026-06-01', 8, 2700, 230); await add(B, 1, '2026-06-02', 8, 1900, 180);
+    expect((await as<{ name: string; seconds: string; day: string }>('authenticated', A, 'select name, seconds, day::text from public.bests()')).map((b) => [b.name, Number(b.seconds), b.day])).toEqual([['1 km', 230, '2026-06-01'], ['Half marathon', 6000, '2026-05-01']]);
+    await as('authenticated', A, `insert into public.person (name, picture) values ('Ann', 'data:image/jpeg;base64,AAAA')`); await as('authenticated', A, `insert into public.garmin_sync (state) values ('ok')`);
+    await expect(as('authenticated', A, `update public.person set picture = 'https://example.com/x.jpg'`)).rejects.toThrow(/check/);
+    for (const t of ['person', 'garmin_sync']) expect(await as('authenticated', B, `select * from public.${t}`)).toEqual([]);
+    expect(await as('authenticated', B, 'select id from public.activity where day < \'2026-06-02\'')).toEqual([]);
+    for (const q of ['select * from public.person', 'select * from public.activity', 'select * from public.garmin_sync', 'select * from public.bests()']) await expect(as('anon', '', q)).rejects.toThrow(/permission denied/);
+    await expect(as('authenticated', B, `insert into public.activity (user_id, id, at, day, kind, km, seconds) values ('${A}', 9, now(), '2026-06-02', 'running', 8, 1900)`)).rejects.toThrow(/row-level security/);
   });
 });

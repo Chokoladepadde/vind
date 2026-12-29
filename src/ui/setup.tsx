@@ -75,7 +75,7 @@ export function StepFields({ step, d, set, now }: { step: Step; d: Draft; set: S
     </>;
     case 'tracking': return <>
       <div style={{ marginTop: '14px' }}>{TRACKING.map((v) => <button type="button" key={v} class="opt" aria-pressed={d.tracking === v} onClick={() => set({ tracking: v })}><b>{v}</b><br /><span class="muted">{TRACK_TEXT[v]}</span></button>)}</div>
-      <p class="note">Garmin cannot be connected yet, so for now you log every run yourself. You can change this at any time.</p>
+      <p class="note">Garmin is only open for some users while Vind is new. If your runs do not arrive, log them yourself. You can change this at any time.</p>
     </>;
   }
 }

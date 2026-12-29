@@ -3,13 +3,13 @@ import { addDays, daysBetween } from './time';
 
 // What the runner tells the app: runs, pain and illness. The state of health follows from these, in the order they happened.
 export type Where = Area | 'Other';
-export interface Run { id: string; at: string; day: string; km: number; seconds: number | null; effort: number; pain: number; area: Where | null; note: string }
+export interface Run { id: string; at: string; day: string; km: number; seconds: number | null; /** Effort and pain are null until the runner has told how a run from the watch felt */ effort: number | null; pain: number | null; area: Where | null; note: string }
 export interface Report { id: string; at: string; day: string; kind: 'pain' | 'cleared' | 'sick' | 'well'; pain: number | null; area: Where | null }
 export type State = 'ok' | 'back' | 'return' | 'sick' | 'pain' | 'stop';
 export interface Health { state: State; pain: { p: number; area: Where; day: string } | null; sick: boolean; after: { area: Where | null } | null; /** Last day with pain of 4 or more, or illness */ bad: string | null; /** The report or run that led to this state */ cause: string | null }
 
 export function healthOn(runs: Run[], reports: Report[], day: string): Health {
-  const all = [...runs.map((r) => ({ ...r, kind: 'run' as const })), ...reports].filter((x) => x.day <= day)
+  const all = [...runs.filter((r) => r.pain !== null).map((r) => ({ ...r, kind: 'run' as const })), ...reports].filter((x) => x.day <= day)
     .sort((a, b) => a.day.localeCompare(b.day) || a.at.localeCompare(b.at));
   let pain = null as Health['pain'], sick = false, after = null as Health['after'], bad = null as string | null, cause = null as string | null;
   for (const e of all) {

@@ -1,5 +1,5 @@
-import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { type ComponentChildren, createContext } from 'preact';
+import { useContext, useEffect } from 'preact/hooks';
 import { useLayer } from './layer';
 import { Logo } from './logo';
 
@@ -24,11 +24,17 @@ export const Hero = ({ bar, children, wind = 2 }: { bar?: ComponentChildren; chi
   </header>
 );
 export const Person = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="fill" cx="12" cy="8" r="4.2" /><path class="fill" d="M4 20.5c.8-4 4-6 8-6s7.2 2 8 6" /></svg>;
+export const Me = createContext({ name: '', picture: '' });
+/** The runner's picture, or their initial, or a figure until they have given a name. */
+export function Face() {
+  const { name, picture } = useContext(Me), first = [...name.trim()][0];
+  return picture ? <img src={picture} alt="" /> : first ? <span aria-hidden="true">{first.toUpperCase()}</span> : <Person />;
+}
 export const TopBar = ({ title, sub, onProfile }: { title: string; sub?: string; onProfile?: () => void }) => (
   <>
     <Logo />
     <div><h1 tabIndex={-1}>{title}</h1>{sub && <p class="dim">{sub}</p>}</div>
-    {onProfile && <button class="ava" aria-label="Open You" onClick={onProfile}><Person /></button>}
+    {onProfile && <button class="ava" aria-label="Open You" onClick={onProfile}><Face /></button>}
   </>
 );
 export const Chevron = () => <svg class="ch" viewBox="0 0 8 14" aria-hidden="true"><path d="M1.5 1.5L7 7l-5.5 5.5" /></svg>;

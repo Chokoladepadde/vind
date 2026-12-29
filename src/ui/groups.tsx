@@ -1,3 +1,4 @@
+import type { JSX } from 'preact';
 import { DISTANCES, DISTANCE_NAMES, type Setup, type Step, raceOf, weeksInPlan } from '../core/profile';
 import { tierOf } from '../core/plan';
 import { FULL_DAY, formatPace, formatTime as t, longDate } from '../core/time';
@@ -17,10 +18,16 @@ function groups({ goal: g, profile: p }: Setup): Group[] {
     ['Interests', p.interests.length ? `${p.interests.length} selected` : 'Nothing selected', [['Also interested in', p.interests.join(', ') || 'Nothing selected', 'interests']]],
   ];
 }
-/** Folded groups with a one-line summary. With onEdit, every line opens its step. */
-export const Groups = ({ setup, onEdit }: { setup: Setup; onEdit?: (s: Step) => void }) => <>{groups(setup).map(([title, sum, rows]) => (
+const ICON: Record<string, JSX.Element> = {
+  'Your running': <><circle cx="12" cy="13.5" r="7" /><path d="M12 13.5V9.5M9.5 3h5M12 3v3.5M17.5 7l1.3-1.3" /></>,
+  'Your plan': <><rect x="4" y="5.5" width="16" height="14.5" rx="2.5" /><path d="M4 10h16M8.5 3v4M15.5 3v4" /></>,
+  Injuries: <><path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.5 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" /><path d="M12 10.5v4.5M9.75 12.75h4.5" /></>,
+  Interests: <path d="M12 4l2.4 5.1 5.6.7-4.1 3.8 1.1 5.5L12 16.4 7 19.1l1.1-5.5L4 9.8l5.6-.7z" />,
+};
+/** Folded groups with a one-line summary. With onEdit, every line opens its step. The groups in skip are shown elsewhere. */
+export const Groups = ({ setup, onEdit, skip = [] }: { setup: Setup; onEdit?: (s: Step) => void; skip?: string[] }) => <>{groups(setup).filter(([title]) => !skip.includes(title)).map(([title, sum, rows]) => (
   <details key={title}>
-    <summary><span><b>{title}</b><br /><span class="small muted">{sum}</span></span><Chevron /></summary>
+    <summary>{onEdit && ICON[title] && <span class="fi"><svg viewBox="0 0 24 24" aria-hidden="true">{ICON[title]}</svg></span>}<span><b>{title}</b><br /><span class="small muted">{sum}</span></span><Chevron /></summary>
     <div class="list inner">{rows.map(([k, v, s]) => {
       const line = <><span class="muted">{k}</span><span>{v}</span></>;
       return onEdit ? <button key={k} class="row" onClick={() => onEdit(s)}>{line}<Chevron /></button> : <div key={k} class="row">{line}</div>;

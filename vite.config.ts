@@ -3,7 +3,7 @@ import preact from '@preact/preset-vite';
 import { type Plugin, defineConfig } from 'vite';
 
 // Only this app's own files may run, and data may only go to Supabase.
-const CSP = "default-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'";
+const CSP = "default-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'";
 const csp: Plugin = {
   name: 'csp', apply: 'build',
   transformIndexHtml: (html) => html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),

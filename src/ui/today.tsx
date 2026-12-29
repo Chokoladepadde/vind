@@ -6,7 +6,7 @@ import { isKnown, likelyRange, raceTime, verdict } from '../core/forecast';
 import { type Week, type WeekPlan, kmBetween, loggedOn } from '../core/plan';
 import { easyWeeks, raceOf } from '../core/profile';
 import { type Session, r1 } from '../core/sessions';
-import { DAYS, FULL_DAY, addDays, daysBetween, formatTime, longDate } from '../core/time';
+import { DAYS, FULL_DAY, addDays, daysBetween, formatTime, longDate, weekday } from '../core/time';
 import { Shape, Tag, about, feels, paceText } from './bits';
 import type { Coach, Open } from './main';
 import { Mill } from './mill';
@@ -47,6 +47,11 @@ function HealthCard({ c, act }: { c: Coach; act: Act }) {
   if (h.sick) return card('You are ill', 'Rest until you have been well for a full day. Nothing is moved to later.', <>{see}<button class="btn alt" onClick={() => act.open({ k: 'unwell', start: 'ask' })}>Something else</button></>);
   return h.after ? card('Easy does it', 'One pain-free run first. Then hard running can come back.', <>{see}{up}</>) : null;
 }
+/** A run from the watch in the last days that still needs effort and pain. One at a time, newest first. */
+function FeltCard({ c, act }: { c: Coach; act: Act }) {
+  const r = c.runs.filter((x) => x.effort === null && x.day < c.today && x.day >= addDays(c.today, -3)).sort((a, b) => b.at.localeCompare(a.at))[0];
+  return r ? <section class="card"><h2>How was {FULL_DAY[weekday(r.day)]}'s run?</h2><p>{r.km} km{r.seconds ? ` in ${formatTime(r.seconds)}` : ''}, from your watch.</p><div class="btns"><button class="btn alt" onClick={() => act.open({ k: 'log', day: r.day, run: r })}>Add how it felt</button></div></section> : null;
+}
 const WindCard = ({ c, act }: { c: Coach; act: Act }) => <section class="card"><button class="tw" onClick={() => act.open({ k: 'wind' })}><Mill level={c.level.now.l} size={84} still={resting(c.plan.health)} /><span><span class="muted">Tailwind</span><b class="big">{WIND[c.level.now.l]}</b><span class="muted">{windNext(c.level.now, c.plan.health)}</span></span><Chevron /></button></section>;
 export function WeekList({ c, w, act }: { c: Coach; w: Week; act: Act }) {
   const km = expectedKm(w, c), done = kmBetween(c.runs, w.monday, addDays(w.monday, 6));
@@ -64,8 +69,8 @@ export function Today({ c, status, act }: { c: Coach; status: JSX.Element; act: 
     <div class="body"><div class="act">{done.length ? <button class="btn" onClick={() => act.open({ k: 'edit', step: 'goal' })}>Set a new goal</button> : <><button class="btn" onClick={() => act.open({ k: 'log', day })}>Log the race</button><button class="btn alt" onClick={() => act.open({ k: 'edit', step: 'goal' })}>Set a new goal</button></>}</div>{status}<WindCard c={c} act={act} /></div></>; }
   if (before || !w || !s) { const first = plan.weeks[0]!, k = first.sessions.findIndex((x) => x.km > 0), day = addDays(first.monday, Math.max(0, k)); return <><Hero wind={wind} bar={bar}><Strip c={c} /><h2 class="big lab">Your plan is ready</h2><p style={{ marginTop: '6px' }}>It starts on {longDate(setup.profile.planStart, false)}. {k >= 0 && `First up on ${longDate(day, false)}: ${first.sessions[k]!.name.toLowerCase()}, ${first.sessions[k]!.km} km.`}</p></Hero>
     <div class="body"><div class="act">{k >= 0 && <button class="btn" onClick={() => act.page(day)}>See the first run</button>}<button class="btn alt" onClick={() => act.open({ k: 'edit', step: 'plan' })}>Change start date</button></div>{status}<HealthCard c={c} act={act} />{loggedOn(c.runs, today).length > 0 && <p class="note oat">You have logged {total(c, today)} km today.</p>}<WeekList c={c} w={first} act={act} /></div></>; }
-  const ran = loggedOn(c.runs, today), prev = plan.weeks[plan.now - 1], showPrev = prev && prev.runs0 > 0 && (!prev.closed || seen === prev.monday);
+  const ran = loggedOn(c.runs, today), raw = ran.find((r) => r.effort === null), prev = plan.weeks[plan.now - 1], showPrev = prev && prev.runs0 > 0 && (!prev.closed || seen === prev.monday);
   return <><Hero wind={wind} bar={bar}><Strip c={c} /><TodaySession c={c} s={s} /></Hero><div class="body">
-    <div class="act">{ran.length ? <button class="btn" onClick={() => act.page(today)}>See the run</button> : <button class={`btn${s.km && !halted(c) ? '' : ' alt'}`} onClick={() => act.open({ k: 'log', day: today })}>{hasDraft(today) ? 'Continue log' : s.km ? 'Log run' : 'Log an extra run'}</button>}{canChange(plan, c, today) ? <button class="btn alt" onClick={() => act.open({ k: 'change', day: today })}>Change session</button> : unwell}</div>
-    {status}{showPrev && <WeekCard c={c} act={{ ...act, closeWeek: (x) => { setSeen(x.monday); act.closeWeek(x); } }} w={prev} last />}{d === 6 && w.runs0 > 0 && <WeekCard c={c} act={act} w={w} last={false} />}<HealthCard c={c} act={act} />{!(d === 6 && w.closed) && seen !== prev?.monday && <WindCard c={c} act={act} />}<WeekList c={c} w={w} act={act} /></div></>;
+    <div class="act">{raw ? <button class="btn" onClick={() => act.open({ k: 'log', day: today, run: raw })}>Add how it felt</button> : ran.length ? <button class="btn" onClick={() => act.page(today)}>See the run</button> : <button class={`btn${s.km && !halted(c) ? '' : ' alt'}`} onClick={() => act.open({ k: 'log', day: today })}>{hasDraft(today) ? 'Continue log' : s.km ? 'Log run' : 'Log an extra run'}</button>}{canChange(plan, c, today) ? <button class="btn alt" onClick={() => act.open({ k: 'change', day: today })}>Change session</button> : unwell}</div>
+    {status}<FeltCard c={c} act={act} />{showPrev &&<WeekCard c={c} act={{ ...act, closeWeek: (x) => { setSeen(x.monday); act.closeWeek(x); } }} w={prev} last />}{d === 6 && w.runs0 > 0 && <WeekCard c={c} act={act} w={w} last={false} />}<HealthCard c={c} act={act} />{!(d === 6 && w.closed) && seen !== prev?.monday && <WindCard c={c} act={act} />}<WeekList c={c} w={w} act={act} /></div></>;
 }
